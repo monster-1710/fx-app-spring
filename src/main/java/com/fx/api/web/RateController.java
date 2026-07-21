@@ -3,59 +3,47 @@ package com.fx.api.web;
 import com.fx.api.model.ConversionRequest;
 import com.fx.api.model.ConversionResult;
 import com.fx.api.model.Rate;
+import com.fx.api.repo.RateRepository;
 import com.fx.api.service.ConversionService;
 import com.fx.api.service.UnknownPairException;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDate;
 import java.util.List;
 
 /**
- * Rates start as a hardcoded list here. Task 5 swaps this lookup for a real
- * RateRepository query against fxdb — nothing else about this controller changes.
+ * Rates are looked up from fx_rate via RateRepository — the controller's shape didn't
+ * change from Task 4, only what it delegates to.
  */
 @RestController
 @RequestMapping("/api")
 public class RateController {
 
-    private static final LocalDate SEED_DATE = LocalDate.of(2026, 1, 12);
-
-    private static final List<Rate> RATES = List.of(
-            new Rate(1, "EUR", "USD", 1.0818, SEED_DATE),
-            new Rate(2, "GBP", "USD", 1.2650, SEED_DATE),
-            new Rate(3, "USD", "JPY", 148.50, SEED_DATE));
-
+    private final RateRepository rates;
     private final ConversionService conversionService;
 
-    public RateController(ConversionService conversionService) {
+    public RateController(RateRepository rates, ConversionService conversionService) {
+        this.rates = rates;
         this.conversionService = conversionService;
     }
 
     @GetMapping("/rates")
     public List<Rate> listRates() {
-        return RATES;
+        return rates.findLatest();
     }
 
     @GetMapping("/rates/{base}/{quote}")
     public Rate getRate(@PathVariable String base, @PathVariable String quote) {
-        return findRate(base, quote);
+        String upperBase = base.toUpperCase();
+        String upperQuote = quote.toUpperCase();
+        return rates.findLatestForPair(upperBase, upperQuote)
+                .orElseThrow(() -> new UnknownPairException(upperBase + "/" + upperQuote));
     }
 
     @PostMapping("/conversions")
     @ResponseStatus(HttpStatus.CREATED)
     public ConversionResult createConversion(@RequestBody @Valid ConversionRequest request) {
-        Rate rate = findRate(request.base(), request.quote());
-        return conversionService.convert(rate, request.amount());
-    }
-
-    private Rate findRate(String base, String quote) {
-        String upperBase = base.toUpperCase();
-        String upperQuote = quote.toUpperCase();
-        return RATES.stream()
-                .filter(r -> r.baseCode().equals(upperBase) && r.quoteCode().equals(upperQuote))
-                .findFirst()
-                .orElseThrow(() -> new UnknownPairException("unknown pair: " + upperBase + "/" + upperQuote));
+        return conversionService.convert(request.base(), request.quote(), request.amount());
     }
 }

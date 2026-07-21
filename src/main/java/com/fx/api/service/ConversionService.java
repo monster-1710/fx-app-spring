@@ -2,24 +2,28 @@ package com.fx.api.service;
 
 import com.fx.api.model.ConversionResult;
 import com.fx.api.model.Rate;
+import com.fx.api.repo.RateRepository;
 import com.fx.core.FeeCalculator;
 import org.springframework.stereotype.Service;
 
 /**
- * Applies the retail fee (via the Week-1 FeeCalculator) to a rate lookup. The rate
- * itself is looked up elsewhere (a hardcoded list today, com.fx.api.repo.RateRepository
- * from Task 5 on) — this class only knows how to turn a Rate + amount into a result.
+ * Looks up the latest rate for a pair via the repo, then applies the retail fee
+ * through the Week-1 FeeCalculator — your own TDD-built code charging real fees.
  */
 @Service
 public class ConversionService {
 
+    private final RateRepository rates;
     private final FeeCalculator feeCalculator;
 
-    public ConversionService(FeeCalculator feeCalculator) {
+    public ConversionService(RateRepository rates, FeeCalculator feeCalculator) {
+        this.rates = rates;
         this.feeCalculator = feeCalculator;
     }
 
-    public ConversionResult convert(Rate rate, double amount) {
+    public ConversionResult convert(String base, String quote, double amount) {
+        Rate rate = rates.findLatestForPair(base, quote)
+                .orElseThrow(() -> new UnknownPairException(base + "/" + quote));
         double converted = round2(amount * rate.rate());
         double fee = feeCalculator.feeFor(converted, false);
         double net = round2(converted - fee);
