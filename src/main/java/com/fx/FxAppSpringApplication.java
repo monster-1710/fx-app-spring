@@ -1,7 +1,9 @@
 package com.fx;
 
+import com.fx.core.FeeCalculator;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
+import org.springframework.context.annotation.Bean;
 
 /**
  * The Currency Exchange System — the Spring Boot service.
@@ -23,5 +25,15 @@ public class FxAppSpringApplication {
 
     public static void main(String[] args) {
         SpringApplication.run(FxAppSpringApplication.class, args);
+    }
+
+    /**
+     * com.fx.core must stay free of Spring imports, so FeeCalculator can't annotate
+     * itself as a @Component. Wiring it here keeps the domain pure while still letting
+     * com.fx.api.service.ConversionService receive it through constructor injection.
+     */
+    @Bean
+    public FeeCalculator feeCalculator() {
+        return new FeeCalculator();
     }
 }
